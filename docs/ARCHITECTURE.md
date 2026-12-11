@@ -1,0 +1,6 @@
+# Keputusan port
+Baseline: repository grey-portfolio pada commit dcccb7c; output publik release rc-4c9c3372451e314e.
+Target: aplikasi kedua independen. Rust native generator + wasm-bindgen/web-sys, bukan penerjemah atau bridge fallback ke Next.
+Alternatif: Leptos SSR/hydration, Yew CSR, Dioxus static generation, Axum server. Semua layak, tetapi runtime/framework atau server tambahan tidak perlu untuk 18 halaman statis. Memilih generator minimal untuk mempertahankan HTML native, SEO dasar, no-JS fallback dan CSS/aset 1:1. Markup awal diekstrak sekali dari HTML publik yang disetujui, dipecah menjadi template dan layout bersama, lalu generator Rust menghasilkan semua rute; tidak diperlukan snapshot runtime Next untuk build berikutnya.
+Rust Anything ditinjau melalui README repo resmi. Fokusnya record/replay unit/HTTP/CLI dan gate, bukan penerjemah otomatis. Untuk kasus frontend, pengujian perilaku browser langsung terhadap baseline lebih relevan. Tidak menginstal alat tersebut karena tidak diperlukan.
+Target Rust berarti semua logika aplikasi Rust; browser tetap memerlukan HTML, CSS, WASM dan glue JS hasil wasm-bindgen plus bootstrap minimal. Tidak ada klaim browser mengeksekusi Rust source native.

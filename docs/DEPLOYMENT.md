@@ -1,0 +1,11 @@
+# Deployment
+Situs eksperimen: https://rust-portfolio.greyghst.my.id/. Situs utama tetap independen. Nginx menyajikan artifact statis, origin bind loopback, tunnel Cloudflare khusus dengan akun layanan unprivileged dan credential di luar repository. Tidak membutuhkan proses Rust server, database, Node runtime atau port inbound baru.
+
+## Rilis
+1. Jalankan scripts/build.sh dan semua gate QA. Periksa manifest SHA-256 dan source Git. Jangan rilis jika ada kegagalan.
+2. Salin hanya dist ke direktori release baru di /srv/grey-portfolio-rust/releases/ dengan nama digest manifest, file root-owned dan read-only bagi service. Verifikasi seluruh hash.
+3. Render deploy/nginx.conf.template menggunakan path artifact dan release ID baru. Simpan konfigurasi origin sebelumnya secara privat sebelum penggantian. Jangan ubah konfigurasi situs utama.
+4. Uji nginx -t; jika gagal pulihkan konfigurasi lama. Reload Nginx, cek origin, HTTPS, WASM MIME, CSP dan hash publik. Jangan restart layanan lain.
+5. Jika verifikasi gagal, pulihkan config release sebelumnya dan reload setelah nginx -t. Untuk rilis pertama belum ada versi Rust terdahulu yang bisa menjadi rollback target. Simpan artifact lama untuk rilis berikutnya.
+
+Hostname eksperimen diberi noindex untuk menghindari duplikasi hasil pencarian situs utama. Jangan publikasikan source, dokumentasi privat atau credential tunnel. Bukti QA tersimpan lokal di qa-local yang diabaikan Git.

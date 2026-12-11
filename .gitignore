@@ -1,0 +1,9 @@
+/target/
+/dist/
+/.tools/
+/qa-local/
+/releases/
+*.log
+.env*
+/node_modules/
+/__pycache__/
