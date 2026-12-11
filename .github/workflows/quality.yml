@@ -52,3 +52,4 @@ jobs:
           node tests/browser.mjs
           node tests/interactions.mjs
           node tests/lifecycle.mjs
+          node tests/feature-parity.mjs

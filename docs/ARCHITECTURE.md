@@ -14,3 +14,11 @@ Port independen dari baseline Next.js rc-4c9c3372451e314e. Rilis Rust pertama ru
 - https://wasm-bindgen.github.io/wasm-bindgen/examples/closures.html
 - https://docs.rs/web-sys/
 - https://github.com/erkamyaman/rust-anything (record/replay; bukan penerjemah otomatis). Untuk frontend ini differential browser tests lebih relevan.
+
+## Regresi runtime dan pemulihan fitur (12 Desember 2026)
+Cache edge pernah memberikan JavaScript lama dengan WASM baru. Reproduksi menggunakan glue lama dan WASM production membuktikan LinkError serta kontrol tidak muncul. Ini skenario penyebab yang teruji, bukan bukti cache browser pengguna tertentu. Build menghitung SHA-256 dari manifest tiga file runtime, memasukkan digest ke HTML, lalu menyimpan bootstrap, glue dan WASM bersama dalam direktori versi. Tidak ada alias runtime stabil. HTML tetap no-cache di origin. URL lama yang tidak lagi tersedia dapat gagal pada navigasi yang sedang berlangsung saat deployment; reload mengambil HTML baru. Tidak mengubah aturan cache Cloudflare global.
+- Reveal memakai IntersectionObserver threshold 0.12, melewati elemen awal yang sudah terlihat, stagger dan WAAPI dengan durasi/easing referensi.
+- Cursor memiliki pengukuran frame aktif, degradasi otomatis, reset saat scroll/blur/resize/leave, magnetic, spotlight, tilt dan parallax.
+- Canvas merespons pause, reduced motion, motion tier, theme, visibility, resize dan signal-change; geometri Orbit/Wave/Mesh dihitung dalam Rust.
+- Filter menggunakan enum, keyed preview, hover mouse dan fokus keyboard; Escape terbatas pada work layout.
+- Preferensi tema dipulihkan sesudah WASM siap; berbeda dari inline JS sinkron Next.js, sehingga flash tema sementara mungkin terjadi. Native Rust generator bukan server Rust; browser menggunakan Rust/WASM dengan glue compiler dan loader minimal.

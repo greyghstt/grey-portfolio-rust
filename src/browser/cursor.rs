@@ -10,17 +10,23 @@ pub(super) struct Cursor {
     visible: bool,
     dirty: bool,
     magnetic: Option<Element>,
-    pub(super) spot: Option<Element>,
+    spot: Option<Element>,
     hero: Option<Element>,
+    signal_visible: bool,
+    started: f64,
+    last: f64,
+    samples: u8,
+    slow: u8,
 }
 impl Cursor {
     pub(super) fn new() -> Self {
         Self {
             element: query(".cursor"),
+            started: window().performance().map_or(0.0, |p| p.now()),
             ..Self::default()
         }
     }
-    pub(super) fn clear(el: &Element) {
+    fn clear(el: &Element) {
         for k in [
             "--mag-x",
             "--mag-y",
@@ -48,13 +54,25 @@ impl Cursor {
                 class(c, k, false);
             }
         }
+        self.clear_effects();
+        self.visible = false;
+        self.dirty = false;
+        self.last = 0.0;
+        self.samples = 0;
+        self.slow = 0;
+    }
+    pub(super) fn clear_effects(&mut self) {
         for el in [&mut self.magnetic, &mut self.spot, &mut self.hero] {
             if let Some(e) = el.take() {
                 Self::clear(&e);
             }
         }
-        self.visible = false;
-        self.dirty = false;
+    }
+    pub(super) fn signal_visible(&mut self, visible: bool) {
+        self.signal_visible = visible;
+        if !visible {
+            Self::replace(&mut self.hero, None);
+        }
     }
     fn replace(slot: &mut Option<Element>, next: Option<Element>) {
         if *slot != next {
@@ -66,6 +84,7 @@ impl Cursor {
     }
     pub(super) fn move_to(&mut self, e: &PointerEvent, el: &Element) {
         if reduced()
+            || low_motion()
             || !matches("(hover: hover) and (pointer: fine)")
             || e.pointer_type() != "mouse"
             || doc().hidden()
@@ -87,7 +106,14 @@ impl Cursor {
         }
         Self::replace(&mut self.magnetic, closest(el, "[data-magnetic]"));
         Self::replace(&mut self.spot, closest(el, "[data-spotlight]"));
-        Self::replace(&mut self.hero, closest(el, "[data-signal]"));
+        Self::replace(
+            &mut self.hero,
+            if self.signal_visible {
+                closest(el, "[data-signal]")
+            } else {
+                None
+            },
+        );
         if let Some(a) = &self.magnetic {
             let r = a.get_bounding_client_rect();
             style(
@@ -149,7 +175,8 @@ impl Cursor {
             );
         }
         let link = closest(el, "a,button");
-        let lab = self.hero.is_some() && closest(el, ".hero-copy,a,button").is_none();
+        let lab =
+            closest(el, "[data-signal]").is_some() && closest(el, ".hero-copy,a,button").is_none();
         let label = link
             .as_ref()
             .and_then(|e| e.get_attribute("data-cursor"))
@@ -173,10 +200,35 @@ impl Cursor {
             l.set_text_content(Some(&label));
         }
     }
-    pub(super) fn frame(&mut self) -> bool {
+    pub(super) fn frame(&mut self, now: f64) -> bool {
         if !self.visible || !self.dirty {
             return false;
         }
+        if reduced()
+            || low_motion()
+            || doc().hidden()
+            || !matches("(hover: hover) and (pointer: fine)")
+        {
+            self.reset();
+            return false;
+        }
+        if self.last > 0.0 && now - self.started > 2500.0 {
+            self.samples += 1;
+            if now - self.last > 34.0 {
+                self.slow += 1;
+            }
+            if self.samples >= 12 {
+                if self.slow >= 8 {
+                    attr(&root(), "data-motion-tier", "low");
+                    super::animation::cancel(None);
+                    self.reset();
+                    return false;
+                }
+                self.samples = 0;
+                self.slow = 0;
+            }
+        }
+        self.last = now;
         self.fx += (self.x - self.fx) * 0.24;
         self.fy += (self.y - self.fy) * 0.24;
         let moving = (self.x - self.fx).abs() + (self.y - self.fy).abs() > 0.25;
@@ -184,6 +236,9 @@ impl Cursor {
             self.fx = self.x;
             self.fy = self.y;
             self.dirty = false;
+            self.last = 0.0;
+            self.samples = 0;
+            self.slow = 0;
         }
         if let Some(c) = self.element.as_ref() {
             style(

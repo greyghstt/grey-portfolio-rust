@@ -1,9 +1,34 @@
-use super::dom::{reduced, report};
+use super::dom::{low_motion, reduced, report};
+use std::cell::RefCell;
 use wasm_bindgen::{JsCast, JsValue};
-use web_sys::Element;
+use web_sys::{Animation, AnimationPlayState, Element};
 
-pub(super) fn animate(el: &Element, offset: f64, delay: f64, duration: f64) {
-    if reduced() {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Effect {
+    Reveal,
+    Filter,
+}
+thread_local! {
+    static ACTIVE: RefCell<Vec<(Effect, Animation)>> = const { RefCell::new(Vec::new()) };
+}
+pub(super) fn cancel(effect: Option<Effect>) {
+    ACTIVE.with(|a| {
+        a.borrow_mut().retain(|(kind, animation)| {
+            if effect.is_none() || effect == Some(*kind) {
+                animation.cancel();
+                false
+            } else {
+                !matches!(
+                    animation.play_state(),
+                    AnimationPlayState::Idle | AnimationPlayState::Finished
+                )
+            }
+        })
+    });
+}
+
+pub(super) fn animate(el: &Element, effect: Effect, delay: f64) {
+    if reduced() || low_motion() {
         return;
     }
     // Use the browser's Web Animations API through a Rust binding, without authored JS logic.
@@ -13,10 +38,20 @@ pub(super) fn animate(el: &Element, offset: f64, delay: f64, duration: f64) {
     let Ok(fun) = fun.dyn_into::<js_sys::Function>() else {
         return;
     };
+    let (offset, opacity, duration, easing, end) = match effect {
+        Effect::Reveal => (
+            22.0,
+            0.42,
+            520.0,
+            "cubic-bezier(.16,1,.3,1)",
+            "translateY(0)",
+        ),
+        Effect::Filter => (8.0, 0.55, 210.0, "ease-out", "none"),
+    };
     let frames = js_sys::Array::new();
     for (opacity, transform) in [
-        (0.42, format!("translateY({offset}px)")),
-        (1.0, "translateY(0)".to_string()),
+        (opacity, format!("translateY({offset}px)")),
+        (1.0, end.to_string()),
     ] {
         let k = js_sys::Object::new();
         report(
@@ -33,7 +68,7 @@ pub(super) fn animate(el: &Element, offset: f64, delay: f64, duration: f64) {
     for (k, v) in [
         ("duration", duration.into()),
         ("delay", delay.into()),
-        ("easing", "cubic-bezier(.16,1,.3,1)".into()),
+        ("easing", easing.into()),
         ("fill", "backwards".into()),
     ] {
         report(
@@ -41,5 +76,21 @@ pub(super) fn animate(el: &Element, offset: f64, delay: f64, duration: f64) {
             "animation options",
         );
     }
-    report(fun.call2(el, &frames, &opts), "animate");
+    match fun.call2(el, &frames, &opts) {
+        Ok(value) => {
+            if let Ok(animation) = value.dyn_into::<Animation>() {
+                ACTIVE.with(|a| {
+                    let mut a = a.borrow_mut();
+                    a.retain(|(_, animation)| {
+                        !matches!(
+                            animation.play_state(),
+                            AnimationPlayState::Idle | AnimationPlayState::Finished
+                        )
+                    });
+                    a.push((effect, animation));
+                });
+            }
+        }
+        Err(error) => report::<()>(Err(error), "animate"),
+    }
 }

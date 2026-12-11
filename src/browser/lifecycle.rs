@@ -1,7 +1,7 @@
 //! Own browser registrations and release them in the reverse order of acquisition.
 use super::dom::report;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
-use web_sys::{Event, EventTarget, IntersectionObserver, ResizeObserver};
+use web_sys::{Event, EventTarget, IntersectionObserver, MutationObserver, ResizeObserver};
 
 struct Listener {
     target: EventTarget,
@@ -40,10 +40,21 @@ impl Drop for Resize {
     }
 }
 
+type MutationCallback = Closure<dyn FnMut(js_sys::Array, MutationObserver)>;
+struct Mutation {
+    observer: MutationObserver,
+    _callback: MutationCallback,
+}
+impl Drop for Mutation {
+    fn drop(&mut self) {
+        self.observer.disconnect();
+    }
+}
 #[derive(Default)]
 pub(super) struct Resources {
     listeners: Vec<Listener>,
-    intersection: Option<Intersection>,
+    intersection: Vec<Intersection>,
+    mutation: Vec<Mutation>,
     resize: Option<Resize>,
 }
 impl Resources {
@@ -54,7 +65,20 @@ impl Resources {
         f: impl FnMut(Event) + 'static,
     ) -> Result<(), JsValue> {
         let callback = Closure::<dyn FnMut(Event)>::new(f);
-        target.add_event_listener_with_callback(name, callback.as_ref().unchecked_ref())?;
+        if matches!(
+            name,
+            "pointermove" | "pointerenter" | "pointerleave" | "scroll" | "resize"
+        ) {
+            let options = web_sys::AddEventListenerOptions::new();
+            options.set_passive(true);
+            target.add_event_listener_with_callback_and_add_event_listener_options(
+                name,
+                callback.as_ref().unchecked_ref(),
+                &options,
+            )?;
+        } else {
+            target.add_event_listener_with_callback(name, callback.as_ref().unchecked_ref())?;
+        }
         self.listeners.push(Listener {
             target: target.clone(),
             name: name.into(),
@@ -67,7 +91,13 @@ impl Resources {
         observer: IntersectionObserver,
         callback: IntersectionCallback,
     ) {
-        self.intersection = Some(Intersection {
+        self.intersection.push(Intersection {
+            observer,
+            _callback: callback,
+        });
+    }
+    pub(super) fn mutation(&mut self, observer: MutationObserver, callback: MutationCallback) {
+        self.mutation.push(Mutation {
             observer,
             _callback: callback,
         });

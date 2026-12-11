@@ -20,19 +20,19 @@ try{
   EventTarget.prototype.removeEventListener=function(type,fn,opts){if(fn){const key=[id(this),type,id(fn),typeof opts==="boolean"?opts:!!opts?.capture].join(":");listeners.delete(key)}return remove.call(this,type,fn,opts)};
   const raf=window.requestAnimationFrame.bind(window),cancel=window.cancelAnimationFrame.bind(window);
   window.requestAnimationFrame=fn=>{const n=raf(t=>{frames.delete(n);fn(t)});frames.add(n);return n};window.cancelAnimationFrame=n=>{frames.delete(n);return cancel(n)};
-  for(const key of ["IntersectionObserver","ResizeObserver"]){const Original=window[key];window[key]=class extends Original{observe(...a){observers.add(this);return super.observe(...a)}disconnect(){observers.delete(this);return super.disconnect()}}}
+  for(const key of ["IntersectionObserver","ResizeObserver","MutationObserver"]){const Original=window[key];window[key]=class extends Original{observe(...a){if(key!=="MutationObserver"||a[1]?.attributeFilter?.includes("data-motion-tier"))observers.add(this);return super.observe(...a)}disconnect(){observers.delete(this);return super.disconnect()}}}
   window.__resources=()=>({listeners:listeners.size,frames:frames.size,observers:observers.size});
  });
  for(const path of ["/","/work/","/id/work/"]){
   await p.goto(base+path);
   await p.waitForFunction(()=>document.documentElement.dataset.rustReady==="true");
   const result=await p.evaluate(async path=>{
-   const mod=await import("/wasm/grey_portfolio_rust.js"), wasm=await mod.default();
+   const mod=await import(new URL("grey_portfolio_rust.js",document.querySelector("script[type=module]").src).href), wasm=await mod.default();
    const sleep=ms=>new Promise(r=>setTimeout(r,ms));
    const check=(condition,message)=>{if(!condition)throw new Error(message)};
    const read=()=>window.__resources();
    mod.unmount();await sleep(50);const clean=read();
-   check(clean.frames===0&&clean.observers===0,"unmount did not stop resources");
+   check(clean.frames===0&&clean.observers===0,"unmount did not stop resources: "+JSON.stringify(clean));
    let warm=0;
    for(let i=0;i<30;i++){
     mod.mount();mod.mount();await sleep(35);

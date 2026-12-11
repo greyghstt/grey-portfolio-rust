@@ -7,7 +7,7 @@ mod lifecycle;
 mod preferences;
 mod projects;
 use self::{
-    animation::animate,
+    animation::{Effect, animate, cancel},
     canvas::Lab,
     cursor::Cursor,
     dom::*,
@@ -19,7 +19,7 @@ use std::cell::RefCell;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure, prelude::wasm_bindgen};
 use web_sys::{
     Element, IntersectionObserver, IntersectionObserverEntry, IntersectionObserverInit,
-    KeyboardEvent, PointerEvent, ResizeObserver,
+    KeyboardEvent, MutationObserver, MutationObserverInit, PointerEvent, ResizeObserver,
 };
 #[derive(Default)]
 struct App {
@@ -29,7 +29,6 @@ struct App {
     lab: Option<Lab>,
     cursor: Cursor,
     filters: Option<Filters>,
-    reveal: Vec<Element>,
 }
 type FrameCallback = Closure<dyn FnMut(f64)>;
 thread_local! {
@@ -51,7 +50,7 @@ fn schedule() {
         }
     });
 }
-fn scroll_update(app: &mut App) {
+fn scroll_update() {
     let max = (root().scroll_height() as f64 - height()).max(1.0);
     if let Some(p) = query("[data-reading-progress]").or_else(|| query("[data-site-progress]")) {
         style(
@@ -76,40 +75,17 @@ fn scroll_update(app: &mut App) {
             remove(&a, "aria-current")
         }
     }
-    app.reveal.retain(|el| {
-        let r = el.get_bounding_client_rect();
-        if r.top() < height() * 0.88 && r.bottom() > 0.0 {
-            if !reduced() && r.top() > 120.0 {
-                let group = el.get_attribute("data-reveal").as_deref() == Some("stagger");
-                let mut children = if group {
-                    all_in(el, "article,li")
-                } else {
-                    vec![]
-                };
-                if children.is_empty() {
-                    children.push(el.clone());
-                }
-                for (i, e) in children.iter().take(8).enumerate() {
-                    if !doc().active_element().is_some_and(|a| e.contains(Some(&a))) {
-                        animate(e, 22.0, i as f64 * 65.0, 520.0);
-                    }
-                }
-            }
-            false
-        } else {
-            true
-        }
-    });
 }
+
 fn tick(now: f64) {
     let more = APP.with(|a| {
         let mut a = a.borrow_mut();
         a.frame = None;
         if a.dirty_scroll {
             a.dirty_scroll = false;
-            scroll_update(&mut a);
+            scroll_update();
         }
-        let cursor = a.cursor.frame();
+        let cursor = a.cursor.frame(now);
         let lab = a.lab.as_mut().is_some_and(|l| l.draw(now));
         cursor || lab
     });
@@ -132,12 +108,7 @@ fn on_scroll() {
     APP.with(|a| {
         let mut a = a.borrow_mut();
         a.dirty_scroll = true;
-        {
-            let slot = &mut a.cursor.spot;
-            if let Some(e) = slot.take() {
-                Cursor::clear(&e);
-            }
-        }
+        a.cursor.clear_effects();
     });
     schedule();
 }
@@ -166,6 +137,7 @@ pub fn mount() -> Result<(), JsValue> {
 #[wasm_bindgen]
 pub fn unmount() {
     suspend();
+    cancel(None);
     RESOURCES.with(|r| r.borrow_mut().take());
     FRAME.with(|f| f.borrow_mut().take());
     if let Some(f) = APP.with(|a| a.borrow().filters.clone()) {
@@ -176,6 +148,7 @@ pub fn unmount() {
     }
     APP.with(|a| *a.borrow_mut() = App::default());
     remove(&root(), "data-rust-ready");
+    remove(&root(), "data-motion-tier");
     for s in [
         ".theme-switch",
         ".quick-trigger",
@@ -229,10 +202,6 @@ fn initialize() -> Result<Resources, JsValue> {
         a.filters = Filters::new();
         a.cursor = Cursor::new();
         a.dirty_scroll = true;
-        a.reveal = all("[data-reveal]")
-            .into_iter()
-            .filter(|e| e.get_bounding_client_rect().top() > height())
-            .collect();
         if let Some(mut l) = Lab::new() {
             hidden(&l.canvas, false);
             l.resize();
@@ -243,6 +212,78 @@ fn initialize() -> Result<Resources, JsValue> {
             a.lab = Some(l);
         }
     });
+    if !reduced() {
+        let mut seen = Vec::<Element>::new();
+        let callback = Closure::<dyn FnMut(js_sys::Array, IntersectionObserver)>::new(
+            move |entries: js_sys::Array, observer: IntersectionObserver| {
+                for entry in entries
+                    .iter()
+                    .filter_map(|v| v.dyn_into::<IntersectionObserverEntry>().ok())
+                {
+                    let el = entry.target();
+                    if !seen.contains(&el) {
+                        seen.push(el.clone());
+                        if entry.bounding_client_rect().top() < height() {
+                            observer.unobserve(&el);
+                            continue;
+                        }
+                    }
+                    if !entry.is_intersecting() {
+                        continue;
+                    }
+                    observer.unobserve(&el);
+                    if reduced()
+                        || low_motion()
+                        || el.get_bounding_client_rect().top() <= 120.0
+                        || doc()
+                            .active_element()
+                            .is_some_and(|a| el.contains(Some(&a)))
+                    {
+                        continue;
+                    }
+                    let mut children =
+                        if el.get_attribute("data-reveal").as_deref() == Some("stagger") {
+                            all_in(&el, "article,li")
+                        } else {
+                            vec![]
+                        };
+                    if children.is_empty() {
+                        children.push(el);
+                    }
+                    for (i, child) in children.iter().take(8).enumerate() {
+                        if !doc()
+                            .active_element()
+                            .is_some_and(|a| child.contains(Some(&a)))
+                        {
+                            animate(child, Effect::Reveal, i as f64 * 65.0);
+                        }
+                    }
+                }
+            },
+        );
+        let opts = IntersectionObserverInit::new();
+        opts.set_threshold(&JsValue::from_f64(0.12));
+        let observer =
+            IntersectionObserver::new_with_options(callback.as_ref().unchecked_ref(), &opts)?;
+        for el in all("[data-reveal]") {
+            observer.observe(&el);
+        }
+        resources.intersection(observer, callback);
+    }
+    if let Some(hero) = query("[data-signal]") {
+        let callback = Closure::<dyn FnMut(js_sys::Array, IntersectionObserver)>::new(
+            move |entries: js_sys::Array, _: IntersectionObserver| {
+                let visible = entries
+                    .get(0)
+                    .dyn_ref::<IntersectionObserverEntry>()
+                    .is_some_and(|e| e.is_intersecting());
+                APP.with(|a| a.borrow_mut().cursor.signal_visible(visible));
+            },
+        );
+        let observer = IntersectionObserver::new(callback.as_ref().unchecked_ref())?;
+        observer.observe(&hero);
+        resources.intersection(observer, callback);
+    }
     if let Some(box_el) = query(".ambient-window") {
         let c = Closure::<dyn FnMut(js_sys::Array, IntersectionObserver)>::new(
             move |entries: js_sys::Array, _: IntersectionObserver| {
@@ -266,6 +307,25 @@ fn initialize() -> Result<Resources, JsValue> {
         let ro = ResizeObserver::new(resize.as_ref().unchecked_ref())?;
         ro.observe(&box_el);
         resources.resize(ro, resize);
+        resources.on(box_el.as_ref(), "signal-change", |_| {
+            change_lab(|l| l.dirty = true)
+        })?;
+        let callback = Closure::<dyn FnMut(js_sys::Array, MutationObserver)>::new(move |_, _| {
+            change_lab(|l| {
+                l.dirty = true;
+                l.last = 0.0;
+            });
+        });
+        let observer = MutationObserver::new(callback.as_ref().unchecked_ref())?;
+        let opts = MutationObserverInit::new();
+        opts.set_attributes(true);
+        let names = js_sys::Array::new();
+        for name in ["data-motion-tier", "data-theme", "data-ambient-paused"] {
+            names.push(&name.into());
+        }
+        opts.set_attribute_filter(&names.into());
+        observer.observe_with_options(root().as_ref(), &opts)?;
+        resources.mutation(observer, callback);
     }
     resources.on(doc().as_ref(), "click", move |e| {
         let Some(el) = target(&e) else { return };
@@ -316,7 +376,9 @@ fn initialize() -> Result<Resources, JsValue> {
             if (k.ctrl_key() || k.meta_key()) && k.key().eq_ignore_ascii_case("k") {
                 e.prevent_default();
                 toggle_menu();
-            } else if k.key() == "Escape" {
+            } else if k.key() == "Escape"
+                && target(&e).is_some_and(|el| closest(&el, ".work-layout").is_some())
+            {
                 APP.with(|a| {
                     if let Some(f) = &a.borrow().filters {
                         f.reset_preview();
@@ -351,11 +413,13 @@ fn initialize() -> Result<Resources, JsValue> {
             }
         })?;
         resources.on(list.as_ref(), "focusout", |e| {
-            if e.dyn_ref::<web_sys::FocusEvent>()
+            let previous = target(&e).and_then(|el| closest(&el, ".index-item"));
+            let next = e
+                .dyn_ref::<web_sys::FocusEvent>()
                 .and_then(|f| f.related_target())
                 .and_then(|t| t.dyn_into::<Element>().ok())
-                .is_none_or(|el| closest(&el, ".index-item").is_none())
-            {
+                .and_then(|el| closest(&el, ".index-item"));
+            if previous.is_some() && previous != next {
                 APP.with(|a| {
                     if let Some(f) = &a.borrow().filters {
                         f.reset_preview();
@@ -409,6 +473,12 @@ fn initialize() -> Result<Resources, JsValue> {
         });
     })?;
     if let Some(hero) = query("[data-signal]") {
+        resources.on(hero.as_ref(), "pointerleave", |_| {
+            change_lab(|l| {
+                l.tx = 0.0;
+                l.ty = 0.0;
+            })
+        })?;
         resources.on(hero.as_ref(), "pointerup", |e| {
             if let (Some(p), Some(el)) = (e.dyn_ref::<PointerEvent>(), target(&e))
                 && p.button() == 0
@@ -434,7 +504,10 @@ fn initialize() -> Result<Resources, JsValue> {
         "(hover: hover) and (pointer: fine)",
     ] {
         if let Ok(Some(m)) = window().match_media(pref) {
-            resources.on(m.as_ref(), "change", |_| {
+            resources.on(m.as_ref(), "change", move |_| {
+                if pref == "(prefers-reduced-motion: reduce)" {
+                    cancel(None);
+                }
                 reset_cursor();
                 sync_theme();
                 change_lab(|l| {

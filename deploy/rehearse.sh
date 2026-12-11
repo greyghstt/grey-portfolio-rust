@@ -42,9 +42,12 @@ verify() {
   done
   grep -qi "^x-release-id: $release" "$run/headers"
   cmp "$expected/index.html" "$run/home"
-  curl --noproxy '*' -fsS --max-time 3 -H 'Host: rust-portfolio.greyghst.my.id' -D "$run/wasm-headers" "http://127.0.0.1:$port/wasm/grey_portfolio_rust_bg.wasm" -o "$run/wasm"
+  local wasm
+  wasm=$(find "$expected/wasm" -name '*_bg.wasm' -type f)
+  wasm=${wasm#"$expected/"}
+  curl --noproxy '*' -fsS --max-time 3 -H 'Host: rust-portfolio.greyghst.my.id' -D "$run/wasm-headers" "http://127.0.0.1:$port/$wasm" -o "$run/wasm"
   grep -qi '^content-type: application/wasm' "$run/wasm-headers"
-  cmp "$expected/wasm/grey_portfolio_rust_bg.wasm" "$run/wasm"
+  cmp "$expected/$wasm" "$run/wasm"
   echo "$release: exact HTML/WASM match"
 }
 verify "$old" old

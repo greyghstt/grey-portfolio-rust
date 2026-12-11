@@ -12,7 +12,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         )
         .into());
     }
-    let count = grey_portfolio_rust::site::generate(&out)?;
+    let runtime = std::env::var("PORTFOLIO_RUNTIME")?;
+    let count = grey_portfolio_rust::site::generate(&out, &runtime)?;
     println!("Generated {count} routes and 404");
     Ok(())
 }

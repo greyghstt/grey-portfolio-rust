@@ -17,6 +17,7 @@ python3 -m http.server 24659 --bind 127.0.0.1 --directory dist
 node tests/browser.mjs
 node tests/interactions.mjs
 node tests/lifecycle.mjs
+node tests/feature-parity.mjs
 ```
 QA_URL, QA_DIR, QA_BASELINE mengatur target, direktori hasil dan pembanding. QA_SKIP_PARITY=1 hanya dipakai CI yang independen dari website eksternal; untuk gate rilis wajib paritas penuh. QA_HOST_RULE/QA_DOH/QA_EDGE_IP opsional untuk mengatasi resolver DNS pada proses QA saja. TLS tetap diverifikasi. QA_NODE_MODULES hanya override lokasi tooling bila diperlukan; default tests/node_modules.
 ```sh
@@ -25,3 +26,17 @@ bash deploy/rehearse.sh /path/to/previous-approved-site dist
 ```
 QA statis membandingkan event stream DOM (kecuali atribut filter yang sengaja ditambah) dan metadata terdecode, bukan menyamakan serialization HTML. Browser matrix 18 rute × 5 viewport × 2 tema = 180; 36 diferensial teks dan geometri, 72 axe checks per lingkungan. Interaksi 16 kelompok termasuk Chromium, Firefox, no-JS dan motion. Lifecycle 30 siklus pada tiga halaman, memantau jumlah listener, observer, RAF, memori linear setelah warmup dan pemulihan filter. Ini bukan pembuktian seluruh heap browser atau sertifikasi WCAG. Uji perangkat fisik tetap di luar cakupan.
 CI GitHub Actions menjalankan build, lint, test, reproducibility, dependency audit dan browser QA tanpa akses VPS. Rilis tetap melalui gate manual terverifikasi di VPS.
+
+## Inventaris pengujian perilaku
+Oracle production: Next.js rc-4c9c3372451e314e. Skenario publik, bukan draft/placeholder privat.
+| Fitur | Implementasi Rust | Gate |
+|---|---|---|
+| 18 rute, dua locale, dua tema, aset dan metadata | model, site, templates, CSS | static-parity, browser |
+| Preferensi tema/motion, dialog dan keyboard | preferences, mod, dom | interactions, feature-parity |
+| Custom cursor, magnet, spotlight, tilt, scroll, chapter rail | cursor, mod, CSS | feature-parity |
+| Reveal dan stagger, filter WAAPI, pengurangan gerak | animation, projects, mod | feature-parity |
+| Preview, filter, live count, focus dan Escape | projects, mod | interactions, feature-parity |
+| Orbit/Wave/Mesh, pulse, resize dan offscreen | canvas, geometry | feature-parity, interactions, unit tests |
+| Lifecycle, pagehide/pageshow, fallback | lifecycle, mod | lifecycle, interactions |
+| Cache silang versi, TLS, CSP, hash runtime | build, verify-public | feature-parity, verify-public, rehearsal |
+Simpan laporan aktual pada qa-local/feature-parity/FINAL-REPORT.json; hasil kandidat lokal dan production dipisah. Uji adaptive motion memakai injeksi RAF lambat terkontrol, bukan benchmark perangkat nyata. QA tidak membuktikan identitas piksel atau semua kombinasi browser.

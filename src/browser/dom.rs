@@ -65,6 +65,9 @@ pub(super) fn matches(s: &str) -> bool {
         .flatten()
         .is_some_and(|m| m.matches())
 }
+pub(super) fn low_motion() -> bool {
+    root().get_attribute("data-motion-tier").as_deref() == Some("low")
+}
 pub(super) fn reduced() -> bool {
     matches("(prefers-reduced-motion: reduce)")
 }

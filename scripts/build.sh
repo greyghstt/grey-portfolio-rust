@@ -19,9 +19,13 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo clippy --locked --target wasm32-unknown-unknown --lib -- -D warnings
 cargo test --locked
 cargo build --locked --release --target wasm32-unknown-unknown --lib
-cargo run --locked --release --bin generate -- "$stage/site"
+mkdir -p "$stage/runtime"
+"$bindgen" --target web --no-typescript --out-dir "$stage/runtime" target/wasm32-unknown-unknown/release/grey_portfolio_rust.wasm
+printf '%s\n' "import init from './grey_portfolio_rust.js';" 'init().catch(console.error);' > "$stage/runtime/boot.js"
+runtime=$(cd "$stage/runtime" && sha256sum boot.js grey_portfolio_rust.js grey_portfolio_rust_bg.wasm | sha256sum | cut -d' ' -f1)
+PORTFOLIO_RUNTIME="$runtime" cargo run --locked --release --bin generate -- "$stage/site"
 mkdir -p "$stage/site/wasm"
-"$bindgen" --target web --no-typescript --out-dir "$stage/site/wasm" target/wasm32-unknown-unknown/release/grey_portfolio_rust.wasm
+mv "$stage/runtime" "$stage/site/wasm/$runtime"
 (cd "$stage/site" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$stage/manifest"
 if [[ -e dist ]]; then mv dist "$stage/previous"; fi
 mv "$stage/site" dist

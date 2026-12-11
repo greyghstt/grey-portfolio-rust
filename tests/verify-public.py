@@ -43,7 +43,16 @@ verify("nosniff",h.get("x-content-type-options")=="nosniff")
 verify("frame denial",h.get("x-frame-options")=="DENY")
 verify("HSTS","max-age=" in h["strict-transport-security"])
 verify("noindex",h.get("x-robots-tag")=="noindex, nofollow")
-verify("WASM MIME",request("/wasm/grey_portfolio_rust_bg.wasm")[1]["content-type"].startswith("application/wasm"))
+wasm_paths=[f for f in files if f.endswith("_bg.wasm")]
+verify("WASM MIME",len(wasm_paths)==1 and request("/"+wasm_paths[0])[1]["content-type"].startswith("application/wasm"))
+import re
+_,_,home=request("/")
+boot=re.search(rb'src="(/wasm/[0-9a-f]{64}/boot.js)"',home)
+verify("Versioned runtime",boot is not None and boot[1].decode().removeprefix("/") in files and wasm_paths[0].startswith(boot[1].decode().rsplit("/",1)[0].removeprefix("/")+"/"))
+runtime_path=boot[1].decode().rsplit("/",1)[0]
+runtime_files=["boot.js","grey_portfolio_rust.js","grey_portfolio_rust_bg.wasm"]
+runtime_manifest="".join(f"{hashlib.sha256(request(runtime_path+'/'+name)[2]).hexdigest()}  {name}\n" for name in runtime_files)
+verify("Runtime content digest",hashlib.sha256(runtime_manifest.encode()).hexdigest()==runtime_path.rsplit("/",1)[1])
 for path in ["/.git/config","/.env","/Cargo.toml","/src/browser.rs","/qa-local/manifest.sha256","/docs/ARCHITECTURE.md"]:
     verify(path+" blocked",request(path)[0]==404)
 verify("POST rejected",request("/","POST")[0] in (403,405))

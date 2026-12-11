@@ -57,6 +57,7 @@ struct CaseView {
 #[derive(Template)]
 #[template(path = "layout.html")]
 struct Layout {
+    runtime: String,
     page: Page,
     lang: &'static str,
     is_id: bool,
@@ -77,7 +78,7 @@ struct Layout {
     toc_label: &'static str,
     next_label: &'static str,
 }
-fn render(route: Route) -> Result<String, askama::Error> {
+fn render(route: Route, runtime: &str) -> Result<String, askama::Error> {
     let locale = route.locale;
     let id = locale.is_id();
     let case_view = match route.page {
@@ -109,6 +110,7 @@ fn render(route: Route) -> Result<String, askama::Error> {
     })
     .collect();
     Layout {
+        runtime: runtime.into(),
         page: route.page,
         lang: locale.code(),
         is_id: id,
@@ -182,20 +184,30 @@ fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
     Ok(())
 }
 /// Generate the complete static site into a dedicated output directory.
-pub fn generate(out: &Path) -> BuildResult<usize> {
+pub fn generate(out: &Path, runtime: &str) -> BuildResult<usize> {
+    if runtime.len() != 64
+        || !runtime
+            .bytes()
+            .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+    {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid runtime digest").into());
+    }
     fs::create_dir_all(out)?;
     copy_tree(Path::new("assets"), out)?;
     for route in Route::all() {
         let dir = out.join(route.path().trim_matches('/'));
         fs::create_dir_all(&dir)?;
-        fs::write(dir.join("index.html"), render(route)?)?;
+        fs::write(dir.join("index.html"), render(route, runtime)?)?;
     }
     fs::write(
         out.join("404.html"),
-        render(Route {
-            locale: Locale::En,
-            page: Page::Missing,
-        })?,
+        render(
+            Route {
+                locale: Locale::En,
+                page: Page::Missing,
+            },
+            runtime,
+        )?,
     )?;
     // Allow crawlers to observe noindex (blocking all crawling can prevent that).
     fs::write(out.join("robots.txt"), "User-agent: *\nAllow: /\n")?;
@@ -208,10 +220,6 @@ pub fn generate(out: &Path) -> BuildResult<usize> {
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">{sitemap}</urlset>"
         ),
     )?;
-    fs::write(
-        out.join("boot.js"),
-        "import init from './wasm/grey_portfolio_rust.js';\ninit().catch(console.error);\n",
-    )?;
     Ok(Route::all().count())
 }
 #[cfg(test)]
@@ -220,11 +228,12 @@ mod tests {
     #[test]
     fn rendered_routes() {
         for route in Route::all() {
-            let s = render(route).unwrap();
+            let s = render(route, &"a".repeat(64)).unwrap();
             assert!(!s.contains("{{"));
             assert!(!s.contains("/_next/"));
             assert_eq!(s.matches("aria-current=\"page\"").count(), 1);
             assert_eq!(s.matches("<script").count(), 1);
+            assert!(s.contains(&format!("/wasm/{}/boot.js", "a".repeat(64))));
             assert!(s.contains("noindex, nofollow"));
             assert!(s.contains(&format!(
                 "class=\"locale-switch\" href=\"{}\"",
@@ -234,10 +243,13 @@ mod tests {
     }
     #[test]
     fn missing_page() {
-        let s = render(Route {
-            locale: Locale::En,
-            page: Page::Missing,
-        })
+        let s = render(
+            Route {
+                locale: Locale::En,
+                page: Page::Missing,
+            },
+            &"a".repeat(64),
+        )
         .unwrap();
         assert!(s.contains("href=\"/id/\""));
         assert!(!s.contains("aria-current=\"page\""));

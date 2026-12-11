@@ -79,7 +79,7 @@ impl Lab {
         self.dirty = true;
     }
     pub(super) fn active(&self) -> bool {
-        self.visible && !doc().hidden() && !paused() && !reduced()
+        self.visible && !doc().hidden() && !paused() && !reduced() && !low_motion()
     }
     pub(super) fn draw(&mut self, now: f64) -> bool {
         if !self.visible || doc().hidden() {
