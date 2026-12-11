@@ -1,0 +1,54 @@
+name: Rust quality
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: rustup show
+      - name: Install pinned WASM binding compiler
+        run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - name: Build and test
+        run: bash scripts/build.sh
+      - name: Reproducible build
+        run: |
+          cp qa-local/manifest.build.sha256 /tmp/portfolio-manifest
+          bash scripts/build.sh
+          cmp /tmp/portfolio-manifest qa-local/manifest.build.sha256
+      - name: Dependency audit
+        run: |
+          cargo install --locked cargo-audit --version 0.23.0
+          cargo audit --deny warnings
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.16.0'
+          package-manager-cache: false
+      - name: Browser tooling
+        run: |
+          npm ci --prefix tests --ignore-scripts --no-audit
+          npm audit --prefix tests --audit-level=high
+          cd tests
+          npx --no-install playwright install --with-deps chromium firefox
+      - name: Browser and lifecycle tests
+        env:
+          QA_SKIP_PARITY: '1'
+        run: |
+          python3 -m http.server 24659 --bind 127.0.0.1 --directory dist > /tmp/portfolio-preview.log 2>&1 &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:24659/ >/dev/null && break; sleep 1; done
+          node tests/browser.mjs
+          node tests/interactions.mjs
+          node tests/lifecycle.mjs

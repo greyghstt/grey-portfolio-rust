@@ -11,7 +11,10 @@ crate-type = ["cdylib", "rlib"]
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "=0.2.130"
 js-sys = "=0.3.107"
-web-sys = { version = "=0.3.107", features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "HtmlDialogElement", "Event", "EventTarget", "PointerEvent", "KeyboardEvent", "MouseEvent", "FocusEvent", "Node", "NodeList", "DomTokenList", "DomRect", "CssStyleDeclaration", "MediaQueryList", "Storage", "CanvasRenderingContext2d", "Performance", "IntersectionObserver", "IntersectionObserverEntry", "IntersectionObserverInit", "ResizeObserver", "Selection", "HtmlImageElement"] }
+web-sys = { version = "=0.3.107", features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "HtmlDialogElement", "Event", "EventTarget", "PointerEvent", "KeyboardEvent", "MouseEvent", "FocusEvent", "Node", "NodeList", "DomTokenList", "DomRect", "CssStyleDeclaration", "MediaQueryList", "Storage", "CanvasRenderingContext2d", "Performance", "IntersectionObserver", "IntersectionObserverEntry", "IntersectionObserverInit", "ResizeObserver", "Selection", "HtmlImageElement", "console"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+askama = { version = "=0.16.1", default-features = false, features = ["derive", "std"] }
 
 [profile.release]
 opt-level = "s"

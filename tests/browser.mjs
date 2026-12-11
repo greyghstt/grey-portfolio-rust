@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-const require = createRequire(resolve(process.env.QA_NODE_MODULES || "node_modules", "package.json"));
+const require = createRequire(resolve(process.env.QA_NODE_MODULES || "tests/node_modules", "package.json"));
 const {chromium, firefox}=require("playwright");
 const AxeBuilder=require("@axe-core/playwright").default;
 const base=process.env.QA_URL || "http://127.0.0.1:24659";
@@ -38,7 +38,7 @@ const check=async(width,height,theme,locale)=>{
     if(["/","/about/","/work/","/contact/","/work/predictive-maintenance/"].includes(path))await p.screenshot({path:dir+"/"+locale+"-"+theme+"-"+width+"-"+(path.split("/").filter(Boolean).join("-")||"home")+".jpg",type:"jpeg",quality:76,animations:"disabled"});
    }
    // The 18 routes are compared at desktop in both themes. Original website remains the independent oracle.
-   if(width===1440){
+   if(width===1440 && process.env.QA_SKIP_PARITY!=="1"){
     const q=await c.newPage();
     try{
      await q.goto(baseline+route,{waitUntil:"domcontentloaded"});await q.locator(".theme-switch").waitFor({state:"visible"});await q.evaluate(()=>document.fonts.ready);
@@ -66,4 +66,4 @@ try{
  for(let i=0;i<jobs.length;i+=2)await Promise.all(jobs.slice(i,i+2).map(x=>check(...x)));
 }finally{await b.close();await writeFile(dir+"/report.json",JSON.stringify({results,parity,access,failures},null,2));}
 console.log("Results",results.length,"parity",parity.length,"accessibility",access.length,"failures",failures.length);
-if(failures.length||results.length!==180||parity.length!==36)process.exitCode=1;
+if(failures.length||results.length!==180||parity.length!==(process.env.QA_SKIP_PARITY==="1"?0:36))process.exitCode=1;

@@ -9,10 +9,12 @@ from urllib.parse import quote, urlsplit
 
 base=os.environ.get("QA_URL","https://rust-portfolio.greyghst.my.id").rstrip("/")
 host=urlsplit(base).hostname
-release=Path("qa-local/release-id").read_text().strip()
+if not __debug__ or urlsplit(base).scheme!="https" or not host:
+    raise SystemExit("HTTPS and enabled integrity assertions required")
+release=os.environ.get("QA_RELEASE_ID") or Path("qa-local/release-id").read_text().strip()
 ip=os.environ.get("QA_EDGE_IP")
 def request(path, method="GET"):
-    args=["curl","--noproxy","*","--silent","--show-error","--max-time","20","--dump-header","-","--request",method]
+    args=["curl","--proto","=https","--noproxy","*","--silent","--show-error","--max-time","20","--dump-header","-","--request",method]
     if ip:
         args.extend(["--resolve",f"{host}:443:{ip}"])
     raw=subprocess.check_output(args+[base+path])
@@ -29,7 +31,7 @@ def check(line):
     assert hashlib.sha256(body).hexdigest()==expected,(path,"hash mismatch")
     return path
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-    files=list(pool.map(check,Path("qa-local/manifest.sha256").read_text().splitlines()))
+    files=list(pool.map(check,Path(os.environ.get("QA_MANIFEST","qa-local/manifest.sha256")).read_text().splitlines()))
 checks=[]
 def verify(name,condition):
     assert condition,name
@@ -46,5 +48,5 @@ for path in ["/.git/config","/.env","/Cargo.toml","/src/browser.rs","/qa-local/m
     verify(path+" blocked",request(path)[0]==404)
 verify("POST rejected",request("/","POST")[0] in (403,405))
 report={"release":release,"files":len(files),"checks":checks,"tls_verified":True}
-Path("qa-local/public-http.json").write_text(json.dumps(report,indent=2)+"\n")
+Path(os.environ.get("QA_HTTP_REPORT","qa-local/public-http.json")).write_text(json.dumps(report,indent=2)+"\n")
 print(json.dumps(report))

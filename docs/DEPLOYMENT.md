@@ -9,3 +9,6 @@ Situs eksperimen: https://rust-portfolio.greyghst.my.id/. Situs utama tetap inde
 5. Jika verifikasi gagal, pulihkan config release sebelumnya dan reload setelah nginx -t. Untuk rilis pertama belum ada versi Rust terdahulu yang bisa menjadi rollback target. Simpan artifact lama untuk rilis berikutnya.
 
 Hostname eksperimen diberi noindex untuk menghindari duplikasi hasil pencarian situs utama. Jangan publikasikan source, dokumentasi privat atau credential tunnel. Bukti QA tersimpan lokal di qa-local yang diabaikan Git.
+
+## Gate dan aktivasi
+Setelah source ter-commit, build reproducible, seluruh QA lokal lulus dan rehearsal rollback berhasil, jalankan `bash deploy/release.sh --apply`. Script mengunci aktivasi, menolak source kotor dan hash tidak cocok, menyimpan konfigurasi sebelumnya, menyiapkan root rilis immutable, menjalankan nginx -t, reload, memverifikasi origin dan semua hash HTTPS. Kegagalan aktivasi memulihkan konfigurasi terdahulu. QA_EDGE_IP dapat dipasang hanya sebagai override DNS pengujian TLS. Bukti per rilis disimpan di qa-local/deployments/. Sesudah aktivasi, jalankan ulang browser matrix, interactions dan lifecycle di production. Rollback rehearsal kini telah diuji dengan Nginx terisolasi; tidak mengganggu website Next.js.

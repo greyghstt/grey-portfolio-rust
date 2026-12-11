@@ -1,18 +1,27 @@
-# Verifikasi
-Tanggal: 12 Desember 2026. Baseline Next.js release rc-4c9c3372451e314e; Rust release rust-a393859405503eb5.
-
-Gate build: Rustfmt, Clippy native dan wasm32 dengan -D warnings, cargo test (5 tes), release build, Cargo.lock. RustSec cargo-audit: 19 paket lockfile termasuk aplikasi, nol vulnerability, nol warning.
-Browser: 180 kombinasi lokal dan 180 production (18 rute × 5 viewport × 2 tema), 36 perbandingan per lingkungan terhadap Next.js (teks utama identik setelah normalisasi spasi, selisih bounding box judul maksimal 3px, tinggi main maksimal 8px). 72 pemeriksaan axe per lingkungan, 16 kelompok interaksi per lingkungan termasuk Firefox, no-JS, Canvas, reduced motion, tema, filter, keyboard, dan idle.
-HTTP: 42 hash file publik termasuk body 404, 14 gate keamanan dan HTTP, TLS diverifikasi.
-Tidak menyatakan kesamaan pixel sempurna, kepatuhan WCAG penuh atau pengujian perangkat fisik. Animasi Rust dapat berbeda secara temporal. DNS lokal VPS masih menyimpan jawaban negatif untuk hostname baru; resolver publik sudah mengembalikan IP Cloudflare. Verifikasi HTTPS menggunakan mapping DNS terbatas pada proses QA (sertifikat tetap diverifikasi) dan Firefox DoH, tanpa perubahan DNS sistem.
+# Quality gates
+Baseline Rust awal rust-a393859405503eb5; baseline Next.js rc-4c9c3372451e314e. Pengujian mencakup source, artifact, perilaku browser dan production.
 
 ## Reproduksi
+Rust 1.100.1 (rust-toolchain.toml), wasm-bindgen-cli 0.2.130, Cargo.lock. Node 24.16.0 hanya untuk pengujian.
 ```sh
 WASM_BINDGEN=/path/to/wasm-bindgen bash scripts/build.sh
+cp qa-local/manifest.build.sha256 qa-local/check.sha256
+WASM_BINDGEN=/path/to/wasm-bindgen bash scripts/build.sh
+cmp qa-local/check.sha256 qa-local/manifest.build.sha256
+cargo audit --deny warnings
+npm ci --prefix tests --ignore-scripts
+npm audit --prefix tests
+(cd tests && npx --no-install playwright install --with-deps chromium firefox)
 python3 -m http.server 24659 --bind 127.0.0.1 --directory dist
-# Terminal lain: QA_NODE_MODULES menunjuk instalasi Playwright dan @axe-core/playwright.
-QA_NODE_MODULES=/path/to/node_modules node tests/browser.mjs
-QA_NODE_MODULES=/path/to/node_modules node tests/interactions.mjs
-cargo audit
+# Terminal lain
+node tests/browser.mjs
+node tests/interactions.mjs
+node tests/lifecycle.mjs
 ```
-Set QA_URL ke URL HTTPS untuk production, QA_DIR untuk lokasi hasil, QA_BASELINE untuk situs pembanding. QA_HOST_RULE dan QA_DOH opsional hanya untuk masalah DNS saat QA. tests/verify-public.py menggunakan manifest release dan release-id di qa-local; QA_EDGE_IP opsional. Jangan menonaktifkan validasi sertifikat.
+QA_URL, QA_DIR, QA_BASELINE mengatur target, direktori hasil dan pembanding. QA_SKIP_PARITY=1 hanya dipakai CI yang independen dari website eksternal; untuk gate rilis wajib paritas penuh. QA_HOST_RULE/QA_DOH/QA_EDGE_IP opsional untuk mengatasi resolver DNS pada proses QA saja. TLS tetap diverifikasi. QA_NODE_MODULES hanya override lokasi tooling bila diperlukan; default tests/node_modules.
+```sh
+python3 tests/static-parity.py /path/to/previous-approved-site dist
+bash deploy/rehearse.sh /path/to/previous-approved-site dist
+```
+QA statis membandingkan event stream DOM (kecuali atribut filter yang sengaja ditambah) dan metadata terdecode, bukan menyamakan serialization HTML. Browser matrix 18 rute × 5 viewport × 2 tema = 180; 36 diferensial teks dan geometri, 72 axe checks per lingkungan. Interaksi 16 kelompok termasuk Chromium, Firefox, no-JS dan motion. Lifecycle 30 siklus pada tiga halaman, memantau jumlah listener, observer, RAF, memori linear setelah warmup dan pemulihan filter. Ini bukan pembuktian seluruh heap browser atau sertifikasi WCAG. Uji perangkat fisik tetap di luar cakupan.
+CI GitHub Actions menjalankan build, lint, test, reproducibility, dependency audit dan browser QA tanpa akses VPS. Rilis tetap melalui gate manual terverifikasi di VPS.

@@ -1,35 +1,31 @@
 # Grey Portfolio | Rust
 
-Versi Rust independen dari portofolio Rangga Aji Satria. Desain dan konten dipertahankan; generator halaman native dan logika interaksi browser ditulis dalam Rust, dikompilasi ke WebAssembly. HTML/CSS serta aset visual merupakan format web standar. Tidak menggunakan runtime Next.js, React atau Node.js.
+Versi independen portofolio Rangga Aji Satria. Generator HTML native Rust dan logika browser Rust/WebAssembly; desain dan konten tetap konsisten dengan portofolio utama. Tidak menggunakan runtime React, Next.js, atau Node.js.
 
 Live: https://rust-portfolio.greyghst.my.id/
 
 ## Build
-Gunakan Rust stable (diuji dengan 1.100.1), target wasm32-unknown-unknown, dan wasm-bindgen-cli 0.2.130. Pasang CLI dari release resmi atau cargo install --locked wasm-bindgen-cli --version 0.2.130.
+Rust 1.100.1, target wasm32-unknown-unknown, wasm-bindgen-cli 0.2.130. Instal compiler binding dari release resmi yang diverifikasi checksum atau `cargo install --locked wasm-bindgen-cli --version 0.2.130`.
 
 ```sh
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo clippy --locked --target wasm32-unknown-unknown --lib -- -D warnings
-cargo test --locked
-cargo build --locked --release --target wasm32-unknown-unknown --lib
-cargo run --locked --release --bin generate
-wasm-bindgen --target web --no-typescript --out-dir dist/wasm target/wasm32-unknown-unknown/release/grey_portfolio_rust.wasm
+bash scripts/build.sh
+python3 -m http.server 24659 --bind 127.0.0.1 --directory dist
 ```
-
-Serve **hanya** direktori dist/ dengan HTTP server statis yang mendukung MIME application/wasm. CSP membutuhkan script-src 'self' 'wasm-unsafe-eval' dan connect-src 'self'. Gunakan HTTPS untuk publik. Tidak ada backend atau database. Versi eksperimen noindex agar tidak bersaing dengan website utama.
-
-Build terpadu: `WASM_BINDGEN=/path/to/wasm-bindgen bash scripts/build.sh`. Lihat [QA](docs/QA.md) dan [deployment](docs/DEPLOYMENT.md) untuk reproduksi dan verifikasi.
+Build menjalankan format check, Clippy native/WASM, unit test, kompilasi release dan manifest hash. Hanya dist yang disajikan oleh origin. CSP memerlukan script-src 'self' 'wasm-unsafe-eval' dan connect-src 'self'. Node.js hanya diperlukan oleh pengujian browser, bukan website.
 
 ## Struktur
-- src/bin/generate.rs: komposisi halaman, rute, metadata, aset, dan build statis.
-- src/browser.rs: tema, bahasa lewat navigasi native, dialog menu, filter, preview, cursor, motion, progress dan Canvas.
-- src/geometry.rs: model Orbit/Wave/Mesh dan proyeksi, diuji secara native.
-- templates/: markup semantik per halaman dan header/footer bersama, dapat diedit tanpa toolchain JS.
-- assets/: CSS, font, gambar dan SVG yang disetujui.
-- docs/: keputusan arsitektur, cakupan QA, prosedur rilis.
-- deploy/: konfigurasi contoh origin statis.
-- qa-local/: bukti privat (diabaikan Git).
+- src/model.rs: tipe domain bersama.
+- src/site/: rute, konten, metadata dan rendering Askama (native).
+- src/browser/: state browser, lifecycle, tema, navigasi, filter, cursor, motion, Canvas (WASM).
+- src/geometry.rs: perhitungan bentuk dan proyeksi.
+- templates/: komponen HTML terkompilasi dan markup halaman unik.
+- assets/: CSS, font, gambar dan SVG.
+- tests/: QA browser, lifecycle, parity dan HTTP.
+- scripts/, deploy/: build serta rilis.
+- docs/: arsitektur, QA dan deployment.
+- qa-local/: bukti privat, tidak masuk Git.
+
+Lihat [arsitektur](docs/ARCHITECTURE.md), [QA](docs/QA.md) dan [deployment](docs/DEPLOYMENT.md).
 
 ## Lisensi
-Hak atas aset dan kode referensi tetap mengikuti pemilik hak masing-masing. Font mengikuti OFL, notice tersedia di assets/licenses/. Foto dan konten profil tidak diberikan lisensi redistribusi. Repository tetap private. Lisensi untuk seluruh source tidak dinyatakan sebelum hak redistribusi dikonfirmasi.
+Hak atas aset dan kode referensi tetap mengikuti pemegang hak masing-masing. Font mengikuti OFL; notice tersedia di assets/licenses/. Foto dan konten profil tidak diberikan lisensi redistribusi. Repository tetap private.

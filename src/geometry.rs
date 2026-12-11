@@ -53,18 +53,46 @@ pub struct Projection {
     pub ry: f64,
     pub scroll: f64,
 }
+/// Frame-invariant projection terms, calculated once instead of per vertex.
+#[derive(Clone, Copy)]
+pub struct Projector {
+    sx: f64,
+    cx: f64,
+    sy: f64,
+    cy: f64,
+    center_x: f64,
+    center_y: f64,
+    scale: f64,
+    scroll: f64,
+}
 impl Projection {
-    pub fn project(self, [x, y, z]: Point) -> Point {
+    pub fn prepare(self) -> Projector {
         let (sx, cx) = self.rx.sin_cos();
         let (sy, cy) = self.ry.sin_cos();
-        let (x, z) = (x * cy - z * sy, x * sy + z * cy);
-        let (y, depth) = (y * cx - z * sx, y * sx + z * cx);
         let mobile = self.width < 650.0;
+        Projector {
+            sx,
+            cx,
+            sy,
+            cy,
+            center_x: self.width * if mobile { 0.7 } else { 0.73 },
+            center_y: self.height * if mobile { 0.35 } else { 0.49 },
+            scale: (self.width * 0.64).min(self.height) * if mobile { 0.43 } else { 0.59 },
+            scroll: self.scroll * 55.0,
+        }
+    }
+    pub fn project(self, point: Point) -> Point {
+        self.prepare().project(point)
+    }
+}
+impl Projector {
+    pub fn project(self, [x, y, z]: Point) -> Point {
+        let (x, z) = (x * self.cy - z * self.sy, x * self.sy + z * self.cy);
+        let (y, depth) = (y * self.cx - z * self.sx, y * self.sx + z * self.cx);
         let f = 3.5 / (3.5 + depth);
-        let s = (self.width * 0.64).min(self.height) * if mobile { 0.43 } else { 0.59 };
         [
-            self.width * if mobile { 0.7 } else { 0.73 } + x * s * f,
-            self.height * if mobile { 0.35 } else { 0.49 } + y * s * f + self.scroll * 55.0,
+            self.center_x + x * self.scale * f,
+            self.center_y + y * self.scale * f + self.scroll,
             depth,
         ]
     }
@@ -84,6 +112,41 @@ mod tests {
                 for v in 0..=20 {
                     let p = shape(Mode::for_cycle(i), u as f64 / 20.0, v as f64 / 20.0, 2.0);
                     assert!(p.into_iter().all(f64::is_finite));
+                }
+            }
+        }
+    }
+    #[test]
+    fn prepared_projection_matches_reference() {
+        for width in [320.0, 650.0, 1440.0] {
+            let p = Projection {
+                width,
+                height: 700.0,
+                rx: -0.62,
+                ry: 0.35,
+                scroll: 0.4,
+            };
+            for mode in [Mode::Orbit, Mode::Wave, Mode::Mesh] {
+                for u in 0..20 {
+                    for v in 0..20 {
+                        let [x, y, z] = shape(mode, u as f64 / 20.0, v as f64 / 20.0, 1.0);
+                        let (sx, cx) = p.rx.sin_cos();
+                        let (sy, cy) = p.ry.sin_cos();
+                        let (x, z) = (x * cy - z * sy, x * sy + z * cy);
+                        let (y, depth) = (y * cx - z * sx, y * sx + z * cx);
+                        let mobile = width < 650.0;
+                        let f = 3.5 / (3.5 + depth);
+                        let scale = (width * 0.64).min(p.height) * if mobile { 0.43 } else { 0.59 };
+                        let expected = [
+                            width * if mobile { 0.7 } else { 0.73 } + x * scale * f,
+                            p.height * if mobile { 0.35 } else { 0.49 }
+                                + y * scale * f
+                                + p.scroll * 55.0,
+                            depth,
+                        ];
+                        let point = shape(mode, u as f64 / 20.0, v as f64 / 20.0, 1.0);
+                        assert_eq!(p.prepare().project(point), expected);
+                    }
                 }
             }
         }

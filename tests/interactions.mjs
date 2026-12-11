@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { writeFile,mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-const require=createRequire(resolve(process.env.QA_NODE_MODULES||"node_modules","package.json"));
+const require=createRequire(resolve(process.env.QA_NODE_MODULES||"tests/node_modules","package.json"));
 const {chromium,firefox}=require("playwright");
 const base=process.env.QA_URL||"http://127.0.0.1:24659";
 const dir=process.env.QA_DIR||"qa-local/interactions";
