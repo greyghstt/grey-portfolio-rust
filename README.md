@@ -33,8 +33,6 @@ Buka http://127.0.0.1:24659/. Build menjalankan format check, Clippy native/WASM
 
 Node.js hanya diperlukan untuk QA browser. Lihat [QA](docs/QA.md), [arsitektur](docs/ARCHITECTURE.md), [deployment](docs/DEPLOYMENT.md), [kontribusi](CONTRIBUTING.md), dan [keamanan](SECURITY.md).
 
-## Asal kode dan hak penggunaan
+## Lisensi
 
-Desain awal diadaptasi dari [Noctrne/Portfolio-Web](https://github.com/Noctrne/Portfolio-Web), kemudian dikembangkan dan ditulis ulang dengan bantuan AI. Hak kode, desain dan aset pihak ketiga tetap mengikuti pemegang hak masing-masing. Notice font OFL tersedia di `assets/licenses/`. Foto dan konten profil tidak dilisensikan untuk penggunaan ulang. Lihat [provenance](docs/PROVENANCE.md).
-
-Repository belum dibuka untuk publik. Tidak ada lisensi open-source menyeluruh yang dinyatakan sebelum hak redistribusi dipastikan.
+[MIT](LICENSE) untuk kontribusi software yang haknya dimiliki pengelola proyek. Kode dan aset pihak ketiga mengikuti hak dan lisensinya masing-masing. Foto dan konten profil tidak termasuk. Lihat [ketentuan lisensi](docs/PROVENANCE.md).
