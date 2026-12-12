@@ -1,33 +1,40 @@
-# Grey Portfolio | Rust
+# Rangga Aji Satria | Portfolio
 
-Versi independen portofolio Rangga Aji Satria. Generator HTML native Rust dan logika browser Rust/WebAssembly; desain dan konten tetap konsisten dengan portofolio utama. Tidak menggunakan runtime React, Next.js, atau Node.js.
+Portofolio personal yang dibangun dengan Rust dan WebAssembly, untuk memperkenalkan pengalaman, penelitian, dan proyek teknik.
 
-Live: https://rust-portfolio.greyghst.my.id/
+**Website:** [portfolio.greyghst.my.id](https://portfolio.greyghst.my.id/)
 
-## Build
-Rust 1.100.1, target wasm32-unknown-unknown, wasm-bindgen-cli 0.2.130. Instal compiler binding dari release resmi yang diverifikasi checksum atau `cargo install --locked wasm-bindgen-cli --version 0.2.130`.
+Generator HTML menggunakan Rust native dan Askama. Logika interaktif berjalan sebagai Rust/WASM, dengan CSS, Canvas dan API browser standar. Production hanya menyajikan artifact statis; tidak memerlukan React, Next.js, Node.js server, atau database.
+
+## Mulai
+
+Prasyarat: Rust sesuai `rust-toolchain.toml`, target `wasm32-unknown-unknown`, Python 3, Bash dan wasm-bindgen-cli 0.2.130.
 
 ```sh
+cargo install --locked wasm-bindgen-cli --version 0.2.130
 bash scripts/build.sh
 python3 -m http.server 24659 --bind 127.0.0.1 --directory dist
 ```
-Build menjalankan format check, Clippy native/WASM, unit test, kompilasi release dan manifest hash. Hanya dist yang disajikan oleh origin. CSP memerlukan script-src 'self' 'wasm-unsafe-eval' dan connect-src 'self'. Node.js hanya diperlukan oleh pengujian browser, bukan website.
+
+Buka http://127.0.0.1:24659/. Build menjalankan format check, Clippy native/WASM, unit test, kompilasi release, pemeriksaan SEO dan tautan internal, serta manifest SHA-256.
 
 ## Struktur
-- src/model.rs: tipe domain bersama.
-- src/site/: rute, konten, metadata dan rendering Askama (native).
-- src/browser/: state browser, lifecycle, tema, navigasi, filter, cursor, motion, Canvas (WASM).
-- src/geometry.rs: perhitungan bentuk dan proyeksi.
-- templates/: komponen HTML terkompilasi dan markup halaman unik.
-- assets/: CSS, font, gambar dan SVG.
-- tests/: QA browser, lifecycle, parity dan HTTP.
-- scripts/, deploy/: build serta rilis.
-- docs/: arsitektur, QA dan deployment.
-- qa-local/: bukti privat, tidak masuk Git.
 
-Lihat [arsitektur](docs/ARCHITECTURE.md), [QA](docs/QA.md) dan [deployment](docs/DEPLOYMENT.md).
+| Lokasi | Fungsi |
+| --- | --- |
+| `src/site/` | Rute, data proyek, metadata dan generator HTML |
+| `src/browser/` | Tema, navigasi, filter, cursor, motion, Canvas dan lifecycle |
+| `src/model.rs`, `src/geometry.rs` | Tipe domain dan geometri |
+| `templates/` | Template Askama dan markup semantik |
+| `assets/` | CSS, SVG, gambar, font dan notice |
+| `tests/` | Pengujian browser, cache, lifecycle, artifact dan HTTP |
+| `scripts/`, `deploy/` | Build dan prosedur rilis |
+| `docs/` | Arsitektur, QA, deployment, asal kode dan persiapan publikasi |
 
-## Lisensi
-Hak atas aset dan kode referensi tetap mengikuti pemegang hak masing-masing. Font mengikuti OFL; notice tersedia di assets/licenses/. Foto dan konten profil tidak diberikan lisensi redistribusi. Repository tetap private.
+Node.js hanya diperlukan untuk QA browser. Lihat [QA](docs/QA.md), [arsitektur](docs/ARCHITECTURE.md), [deployment](docs/DEPLOYMENT.md), [kontribusi](CONTRIBUTING.md), dan [keamanan](SECURITY.md).
 
-Runtime browser dan CSS aktif dihasilkan pada URL content-addressed agar browser tidak mencampur glue, WASM dan CSS lintas rilis. Paket versi lama dipertahankan di penyimpanan runtime saat deployment. Jalankan pengujian perilaku diferensial sesuai docs/QA.md sebelum deployment.
+## Asal kode dan hak penggunaan
+
+Desain awal diadaptasi dari [Noctrne/Portfolio-Web](https://github.com/Noctrne/Portfolio-Web), kemudian dikembangkan dan ditulis ulang dengan bantuan AI. Hak kode, desain dan aset pihak ketiga tetap mengikuti pemegang hak masing-masing. Notice font OFL tersedia di `assets/licenses/`. Foto dan konten profil tidak dilisensikan untuk penggunaan ulang. Lihat [provenance](docs/PROVENANCE.md).
+
+Repository belum dibuka untuk publik. Tidak ada lisensi open-source menyeluruh yang dinyatakan sebelum hak redistribusi dipastikan.

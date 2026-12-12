@@ -2,7 +2,7 @@
 // Not a field-data or Lighthouse score. Run separately from other browser QA.
 import {chromium} from "playwright";
 import {writeFile,mkdir} from "node:fs/promises";
-const urls={next:process.env.QA_BASELINE||"https://portfolio.greyghst.my.id",rust:process.env.QA_URL||"https://rust-portfolio.greyghst.my.id"};
+const urls={next:process.env.QA_BASELINE||"http://127.0.0.1:24658",rust:process.env.QA_URL||"https://portfolio.greyghst.my.id"};
 const dir=process.env.QA_DIR||"qa-local/performance";
 await mkdir(dir,{recursive:true});
 const b=await chromium.launch({args:["--no-proxy-server"]});

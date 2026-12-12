@@ -317,7 +317,7 @@ pub fn case(locale: Locale, project: Project) -> Case {
                 ("Role", "Project owner · AI-assisted development"),
                 (
                     "Tools & methods",
-                    "Next.js · React · TypeScript · CSS · Canvas · Nginx",
+                    "Rust · WebAssembly · Askama · CSS · Canvas · Nginx",
                 ),
             ],
             sections: &[
@@ -334,7 +334,7 @@ pub fn case(locale: Locale, project: Project) -> Case {
                     number: "02",
                     title: "Implementation",
                     paragraphs: &[
-                        "I defined the design, content and hosting requirements and reviewed the implementation. The site uses Next.js, responsive layouts, interactive Canvas graphics, keyboard navigation and reduced-motion support.",
+                        "I defined the design, content and hosting requirements and reviewed the implementation. Originally built with Next.js, the site now uses Rust and WebAssembly, with responsive layouts, Canvas graphics, keyboard navigation and reduced-motion support.",
                     ],
                 },
                 Section {
@@ -634,7 +634,7 @@ pub fn case(locale: Locale, project: Project) -> Case {
                 ("Peran", "Pemilik proyek · Pengembangan dengan bantuan AI"),
                 (
                     "Alat & metode",
-                    "Next.js · React · TypeScript · CSS · Canvas · Nginx",
+                    "Rust · WebAssembly · Askama · CSS · Canvas · Nginx",
                 ),
             ],
             sections: &[
@@ -651,7 +651,7 @@ pub fn case(locale: Locale, project: Project) -> Case {
                     number: "02",
                     title: "Implementasi",
                     paragraphs: &[
-                        "Saya menentukan desain, konten, dan kebutuhan hosting serta meninjau implementasinya. Website ini menggunakan Next.js, tata letak responsif, grafis Canvas interaktif, navigasi keyboard, dan dukungan pengurangan animasi.",
+                        "Saya menentukan desain, konten, dan kebutuhan hosting serta meninjau implementasinya. Awalnya menggunakan Next.js, website ini kini memakai Rust dan WebAssembly, dengan tata letak responsif, grafis Canvas, navigasi keyboard, dan dukungan pengurangan animasi.",
                     ],
                 },
                 Section {

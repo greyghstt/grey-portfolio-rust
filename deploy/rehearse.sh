@@ -13,7 +13,7 @@ store="$run/runtime-store"
 publish_runtime "$old" "$store"
 publish_runtime "$new" "$store"
 render() {
-  sed -e "s|127.0.0.1:24660|127.0.0.1:$port|" -e "s|@ROOT@|$1|g" -e "s|@RUNTIME_ROOT@|$store|g" -e "s|@RELEASE@|$2|g" deploy/nginx.conf.template > "$run/site.conf"
+  sed -e "s|@PORT@|$port|" -e "s|@HOST@|portfolio.test|g" -e "s|@ROOT@|$1|g" -e "s|@RUNTIME_ROOT@|$store|g" -e "s|@RELEASE@|$2|g" deploy/nginx.conf.template > "$run/site.conf"
 }
 cleanup() {
   if [[ -f "$run/nginx.pid" ]]; then "$nginx" -p "$run/" -c "$config" -s quit >/dev/null 2>&1 || true; fi
@@ -41,7 +41,7 @@ render "$old" old
 verify() {
   local expected=$1 release=$2
   for i in $(seq 1 20); do
-    if curl --noproxy '*' -fsS --max-time 3 -H 'Host: rust-portfolio.greyghst.my.id' -D "$run/headers" "http://127.0.0.1:$port/" -o "$run/home" && grep -qi "^x-release-id: $release" "$run/headers"; then break; fi
+    if curl --noproxy '*' -fsS --max-time 3 -H 'Host: portfolio.test' -D "$run/headers" "http://127.0.0.1:$port/" -o "$run/home" && grep -qi "^x-release-id: $release" "$run/headers"; then break; fi
     sleep 0.2
   done
   grep -qi "^x-release-id: $release" "$run/headers"
@@ -49,7 +49,7 @@ verify() {
   local wasm
   wasm=$(find "$expected/wasm" -name '*_bg.wasm' -type f)
   wasm=${wasm#"$expected/"}
-  curl --noproxy '*' -fsS --max-time 3 -H 'Host: rust-portfolio.greyghst.my.id' -D "$run/wasm-headers" "http://127.0.0.1:$port/$wasm" -o "$run/wasm"
+  curl --noproxy '*' -fsS --max-time 3 -H 'Host: portfolio.test' -D "$run/wasm-headers" "http://127.0.0.1:$port/$wasm" -o "$run/wasm"
   grep -qi '^content-type: application/wasm' "$run/wasm-headers"
   cmp "$expected/$wasm" "$run/wasm"
   echo "$release: exact HTML/WASM match"
@@ -64,7 +64,7 @@ verify_retained() {
   while IFS= read -r file; do
     rel=${file#"$site/"}
     if [[ $rel =~ ^wasm/[a-f0-9]{64}/(boot\.js|grey_portfolio_rust\.js|grey_portfolio_rust_bg\.wasm|style\.css)$ ]]; then
-      curl --noproxy '*' -fsS --max-time 3 -H 'Host: rust-portfolio.greyghst.my.id' "http://127.0.0.1:$port/$rel" -o "$run/retained"
+      curl --noproxy '*' -fsS --max-time 3 -H 'Host: portfolio.test' "http://127.0.0.1:$port/$rel" -o "$run/retained"
       cmp "$file" "$run/retained"
     fi
   done < <(find "$site/wasm" -type f)

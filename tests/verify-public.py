@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 from urllib.parse import quote, urlsplit
 
-base=os.environ.get("QA_URL","https://rust-portfolio.greyghst.my.id").rstrip("/")
+base=os.environ.get("QA_URL","https://portfolio.greyghst.my.id").rstrip("/")
 host=urlsplit(base).hostname
 if not __debug__ or urlsplit(base).scheme!="https" or not host:
     raise SystemExit("HTTPS and enabled integrity assertions required")
@@ -42,11 +42,16 @@ verify("CSP WASM only","'wasm-unsafe-eval'" in h["content-security-policy"] and 
 verify("nosniff",h.get("x-content-type-options")=="nosniff")
 verify("frame denial",h.get("x-frame-options")=="DENY")
 verify("HSTS","max-age=" in h["strict-transport-security"])
-verify("noindex",h.get("x-robots-tag")=="noindex, nofollow")
+verify("Production indexing permitted","noindex" not in h.get("x-robots-tag","").lower())
 wasm_paths=[f for f in files if f.endswith("_bg.wasm")]
 verify("WASM MIME",len(wasm_paths)==1 and request("/"+wasm_paths[0])[1]["content-type"].startswith("application/wasm"))
 import re
 _,_,home=request("/")
+verify("Primary canonical",f'rel="canonical" href="{base}/"'.encode() in home)
+verify("HTML indexing permitted",b'name="robots" content="index, follow"' in home)
+verify("Sitemap advertised",f"Sitemap: {base}/sitemap.xml".encode() in request("/robots.txt")[2])
+verify("404 noindex",b'name="robots" content="noindex, nofollow"' in request("/missing-release-test/")[2])
+verify("Legacy Next.js path not served",request("/_next/static/missing.js")[0]==404)
 boot=re.search(rb'src="(/wasm/[0-9a-f]{64}/boot.js)"',home)
 verify("Versioned runtime",boot is not None and boot[1].decode().removeprefix("/") in files and wasm_paths[0].startswith(boot[1].decode().rsplit("/",1)[0].removeprefix("/")+"/"))
 runtime_path=boot[1].decode().rsplit("/",1)[0]

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 const base=process.env.QA_URL||"http://127.0.0.1:24659";
 const differential=process.env.QA_SKIP_PARITY!=="1";
-const original=process.env.QA_BASELINE||"https://portfolio.greyghst.my.id";
+const original=process.env.QA_BASELINE||"http://127.0.0.1:24658";
 const dir=process.env.QA_DIR||"qa-local/feature-parity/results";
 await mkdir(dir,{recursive:true});
 const browser=await chromium.launch({args:["--no-proxy-server",...(process.env.QA_HOST_RULE?["--host-resolver-rules="+process.env.QA_HOST_RULE]:[])]});

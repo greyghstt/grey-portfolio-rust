@@ -9,7 +9,7 @@ use metadata::{Meta, metadata};
 use routes::{Page, Project, Route};
 use std::{error::Error, fs, io, path::Path};
 
-pub const ORIGIN: &str = "https://rust-portfolio.greyghst.my.id";
+pub const ORIGIN: &str = "https://portfolio.greyghst.my.id";
 type BuildResult<T> = Result<T, Box<dyn Error>>;
 struct NavItem {
     path: String,
@@ -209,8 +209,10 @@ pub fn generate(out: &Path, runtime: &str) -> BuildResult<usize> {
             runtime,
         )?,
     )?;
-    // Allow crawlers to observe noindex (blocking all crawling can prevent that).
-    fs::write(out.join("robots.txt"), "User-agent: *\nAllow: /\n")?;
+    fs::write(
+        out.join("robots.txt"),
+        format!("User-agent: *\nAllow: /\nSitemap: {ORIGIN}/sitemap.xml\n"),
+    )?;
     let sitemap = Route::all()
         .map(|r| format!("<url><loc>{ORIGIN}{}</loc></url>", r.path()))
         .collect::<String>();
@@ -235,7 +237,12 @@ mod tests {
             assert_eq!(s.matches("<script").count(), 1);
             assert!(s.contains(&format!("/wasm/{}/boot.js", "a".repeat(64))));
             assert!(s.contains(&format!("/wasm/{}/style.css", "a".repeat(64))));
-            assert!(s.contains("noindex, nofollow"));
+            assert!(s.contains("index, follow"));
+            assert!(!s.contains("noindex"));
+            assert!(s.contains(&format!(
+                "rel=\"canonical\" href=\"{ORIGIN}{}\"",
+                route.path()
+            )));
             assert!(s.contains(&format!(
                 "class=\"locale-switch\" href=\"{}\"",
                 route.alternate()
@@ -254,6 +261,7 @@ mod tests {
         .unwrap();
         assert!(s.contains("href=\"/id/\""));
         assert!(!s.contains("aria-current=\"page\""));
+        assert!(s.contains("noindex, nofollow"));
     }
     #[test]
     fn content_integrity() {

@@ -1,6 +1,6 @@
 server {
-    listen 127.0.0.1:24660;
-    server_name rust-portfolio.greyghst.my.id;
+    listen 127.0.0.1:@PORT@;
+    server_name @HOST@;
     root @ROOT@;
     server_tokens off;
     client_header_timeout 15s;
@@ -24,10 +24,9 @@ server {
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
     add_header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none';" always;
     add_header Cache-Control "no-cache, no-transform" always;
-    add_header X-Robots-Tag "noindex, nofollow" always;
     if ($request_method !~ ^(GET|HEAD)$) { return 405; }
-    if ($host != rust-portfolio.greyghst.my.id) { return 421; }
-    if ($http_x_forwarded_proto = http) { return 308 https://rust-portfolio.greyghst.my.id$request_uri; }
+    if ($host != @HOST@) { return 421; }
+    if ($http_x_forwarded_proto = http) { return 308 https://@HOST@$request_uri; }
     location ~ (^|/)\. { return 404; }
     location ~* \.(?:map|pem|key|env|log|rs|toml)$ { return 404; }
     # Only verified content-addressed runtime files may be served from the retained store.

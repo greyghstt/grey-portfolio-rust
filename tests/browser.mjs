@@ -6,7 +6,7 @@ const require = createRequire(resolve(process.env.QA_NODE_MODULES || "tests/node
 const {chromium, firefox}=require("playwright");
 const AxeBuilder=require("@axe-core/playwright").default;
 const base=process.env.QA_URL || "http://127.0.0.1:24659";
-const baseline=process.env.QA_BASELINE || "https://portfolio.greyghst.my.id";
+const baseline=process.env.QA_BASELINE || "http://127.0.0.1:24658";
 const dir=process.env.QA_DIR || "qa-local/matrix";
 await mkdir(dir,{recursive:true});
 const routes=["/","/about/","/work/","/contact/",...["predictive-maintenance","ratze-robotics","environmental-monitoring","sensor-health","personal-portfolio"].map(s=>"/work/"+s+"/")];
@@ -43,13 +43,19 @@ const check=async(width,height,theme,locale)=>{
     try{
      await q.goto(baseline+route,{waitUntil:"domcontentloaded"});await q.locator(".theme-switch").waitFor({state:"visible"});await q.evaluate(()=>document.fonts.ready);
      const y=await q.evaluate(()=>({body:document.querySelector("main").innerText,headline:document.querySelector("h1").getBoundingClientRect().toJSON(),main:document.querySelector("main").getBoundingClientRect().toJSON()}));
-     const identical=normalize(x.body)===normalize(y.body);
+     // Approved production promotion updates only the portfolio case's historical stack.
+     const expectedBody=normalize(y.body)
+       .replace("Next.js · React · TypeScript · CSS · Canvas · Nginx","Rust · WebAssembly · Askama · CSS · Canvas · Nginx")
+       .replace("The site uses Next.js, responsive layouts, interactive Canvas graphics, keyboard navigation and reduced-motion support.","Originally built with Next.js, the site now uses Rust and WebAssembly, with responsive layouts, Canvas graphics, keyboard navigation and reduced-motion support.")
+       .replace("Website ini menggunakan Next.js, tata letak responsif, grafis Canvas interaktif, navigasi keyboard, dan dukungan pengurangan animasi.","Awalnya menggunakan Next.js, website ini kini memakai Rust dan WebAssembly, dengan tata letak responsif, grafis Canvas, navigasi keyboard, dan dukungan pengurangan animasi.");
+     const intentionalContentUpdate=expectedBody!==normalize(y.body);
+     const identical=normalize(x.body)===expectedBody;
      const headlineDelta=Math.max(...["x","y","width","height"].map(k=>Math.abs(x.headline[k]-y.headline[k])));
      const mainDelta=Math.abs(x.main.height-y.main.height);
-     parity.push({route,theme,identical,headlineDelta,mainDelta});
+     parity.push({route,theme,identical,headlineDelta,mainDelta,intentionalContentUpdate});
      assert.ok(identical,"Main content differs");
      assert.ok(headlineDelta<=3,"Heading geometry differs "+headlineDelta);
-     assert.ok(mainDelta<=8,"Main height differs "+mainDelta);
+     assert.ok(intentionalContentUpdate?mainDelta<=120:mainDelta<=8,"Main height differs "+mainDelta);
      if(path==="/"||path==="/about/")await q.screenshot({path:dir+"/baseline-"+locale+"-"+theme+"-"+width+"-"+(path==="/"?"home":"about")+".jpg",type:"jpeg",quality:76,animations:"disabled"});
     }finally{await q.close()}
    }

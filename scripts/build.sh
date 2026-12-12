@@ -27,6 +27,7 @@ runtime=$(cd "$stage/runtime" && sha256sum boot.js grey_portfolio_rust.js grey_p
 PORTFOLIO_RUNTIME="$runtime" cargo run --locked --release --bin generate -- "$stage/site"
 mkdir -p "$stage/site/wasm"
 mv "$stage/runtime" "$stage/site/wasm/$runtime"
+python3 tests/site-integrity.py "$stage/site"
 (cd "$stage/site" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$stage/manifest"
 if [[ -e dist ]]; then mv dist "$stage/previous"; fi
 mv "$stage/site" dist
