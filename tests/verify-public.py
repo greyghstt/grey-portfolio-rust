@@ -50,9 +50,23 @@ _,_,home=request("/")
 boot=re.search(rb'src="(/wasm/[0-9a-f]{64}/boot.js)"',home)
 verify("Versioned runtime",boot is not None and boot[1].decode().removeprefix("/") in files and wasm_paths[0].startswith(boot[1].decode().rsplit("/",1)[0].removeprefix("/")+"/"))
 runtime_path=boot[1].decode().rsplit("/",1)[0]
-runtime_files=["boot.js","grey_portfolio_rust.js","grey_portfolio_rust_bg.wasm"]
+runtime_files=["boot.js","grey_portfolio_rust.js","grey_portfolio_rust_bg.wasm","style.css"]
+verify("Versioned stylesheet", f'href="{runtime_path}/style.css"'.encode() in home and runtime_path.lstrip("/")+"/style.css" in files)
 runtime_manifest="".join(f"{hashlib.sha256(request(runtime_path+'/'+name)[2]).hexdigest()}  {name}\n" for name in runtime_files)
 verify("Runtime content digest",hashlib.sha256(runtime_manifest.encode()).hexdigest()==runtime_path.rsplit("/",1)[1])
+retained=os.environ.get("QA_RETAINED_SITE")
+if retained:
+    previous=Path(retained)
+    retained_count=0
+    for old in previous.glob("wasm/*/*"):
+        rel=old.relative_to(previous).as_posix()
+        if old.is_file() and re.fullmatch(r"wasm/[a-f0-9]{64}/(?:boot\.js|grey_portfolio_rust\.js|grey_portfolio_rust_bg\.wasm|style\.css)",rel):
+            status,_,data=request("/"+rel)
+            assert status==200 and data==old.read_bytes(),("Retained runtime mismatch",rel)
+            retained_count+=1
+    verify("Previous versioned runtime retained",retained_count>=3)
+verify("Runtime directory not listed",request(runtime_path+"/")[0] in (403,404))
+verify("Runtime private file blocked",request(runtime_path+"/Cargo.toml")[0]==404)
 for path in ["/.git/config","/.env","/Cargo.toml","/src/browser.rs","/qa-local/manifest.sha256","/docs/ARCHITECTURE.md"]:
     verify(path+" blocked",request(path)[0]==404)
 verify("POST rejected",request("/","POST")[0] in (403,405))

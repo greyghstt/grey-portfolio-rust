@@ -226,20 +226,35 @@ await run("touch layout and mobile menu",()=>pair("id",async(pages,visit)=>{
  await all(pages,p=>p.locator(".quick-dialog").waitFor({state:"hidden"}));
  assert.equal(await same(pages,p=>p.locator(".cursor").isVisible()),false);
 },{viewport:{width:390,height:844},hasTouch:true,isMobile:true}));
-await run("versioned runtime ignores stale legacy JavaScript and all three assets load",async()=>{
+await run("versioned runtime ignores stale legacy JavaScript and CSS and all four assets load",async()=>{
  const p=await browser.newPage();const requests=[];const failed=[];const errors=[];
  p.on("request",r=>requests.push(new URL(r.url()).pathname));p.on("requestfailed",r=>failed.push(r.url()));p.on("pageerror",e=>errors.push(e.message));
  // Force legacy cached URLs to be invalid. They must never be requested.
  await p.route("**/wasm/grey_portfolio_rust.js",r=>r.fulfill({contentType:"application/javascript",body:"throw new Error('stale cached glue')"}));
+ await p.route("**/style.css",r=>new URL(r.request().url()).pathname==="/style.css"?r.fulfill({contentType:"text/css",body:"body {display:none!important}"}):r.continue());
  await p.route("**/boot.js",r=>new URL(r.request().url()).pathname==="/boot.js"?r.fulfill({contentType:"application/javascript",body:"throw new Error('stale boot')"}):r.continue());
  try{
   await p.goto(base+"/");await wait(p,()=>document.documentElement.dataset.rustReady==="true");
   const boot=new URL(await p.locator("script[type=module]").getAttribute("src"),base).pathname;
   assert.match(boot,/^\/wasm\/[a-f0-9]{64}\/boot\.js$/);
-  for(const file of ["boot.js","grey_portfolio_rust.js","grey_portfolio_rust_bg.wasm"])assert.ok(requests.includes(boot.replace("boot.js",file)),file);
-  assert.ok(!requests.includes("/boot.js")&&!requests.includes("/wasm/grey_portfolio_rust.js"));
+  for(const file of ["boot.js","grey_portfolio_rust.js","grey_portfolio_rust_bg.wasm","style.css"])assert.ok(requests.includes(boot.replace("boot.js",file)),file);
+  assert.ok(!requests.includes("/boot.js")&&!requests.includes("/wasm/grey_portfolio_rust.js")&&!requests.includes("/style.css"));
   assert.deepEqual(failed,[]);assert.deepEqual(errors,[]);
   await p.locator(".theme-switch").click();await p.locator(".quick-trigger").click();assert.ok(await p.locator(".quick-dialog").isVisible());
+ }finally{await p.close();}
+});
+await run("WASM network failure preserves accessible static fallback",async()=>{
+ const p=await browser.newPage({viewport:{width:390,height:844}});
+ try{
+  await p.route("**/*_bg.wasm",r=>r.abort());
+  for(const route of ["/","/id/","/work/","/id/work/"]){
+   await p.goto(base+route,{waitUntil:"networkidle"});
+   assert.ok(await p.locator("h1").isVisible());
+   assert.equal(await p.locator(".theme-switch").isVisible(),false);
+   assert.notEqual(await p.locator("html").getAttribute("data-rust-ready"),"true");
+   if(route.includes("work"))assert.equal(await p.locator("[data-work-card]").count(),5);
+   else assert.ok(await p.locator(".lab-fallback").isVisible());
+  }
  }finally{await p.close();}
 });
 }finally{await browser.close();await writeFile(dir+"/report.json",JSON.stringify({report,failures},null,2));}

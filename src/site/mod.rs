@@ -234,6 +234,7 @@ mod tests {
             assert_eq!(s.matches("aria-current=\"page\"").count(), 1);
             assert_eq!(s.matches("<script").count(), 1);
             assert!(s.contains(&format!("/wasm/{}/boot.js", "a".repeat(64))));
+            assert!(s.contains(&format!("/wasm/{}/style.css", "a".repeat(64))));
             assert!(s.contains("noindex, nofollow"));
             assert!(s.contains(&format!(
                 "class=\"locale-switch\" href=\"{}\"",

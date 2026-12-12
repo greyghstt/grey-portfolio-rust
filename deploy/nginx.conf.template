@@ -30,6 +30,11 @@ server {
     if ($http_x_forwarded_proto = http) { return 308 https://rust-portfolio.greyghst.my.id$request_uri; }
     location ~ (^|/)\. { return 404; }
     location ~* \.(?:map|pem|key|env|log|rs|toml)$ { return 404; }
+    # Only verified content-addressed runtime files may be served from the retained store.
+    location ~ "^/wasm/[0-9a-f]{64}/(?:boot\.js|grey_portfolio_rust\.js|grey_portfolio_rust_bg\.wasm|style\.css)$" {
+        root @RUNTIME_ROOT@;
+        try_files $uri =404;
+    }
     location / { try_files $uri $uri/ =404; }
     location = /404.html { internal; }
 }

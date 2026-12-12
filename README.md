@@ -30,4 +30,4 @@ Lihat [arsitektur](docs/ARCHITECTURE.md), [QA](docs/QA.md) dan [deployment](docs
 ## Lisensi
 Hak atas aset dan kode referensi tetap mengikuti pemegang hak masing-masing. Font mengikuti OFL; notice tersedia di assets/licenses/. Foto dan konten profil tidak diberikan lisensi redistribusi. Repository tetap private.
 
-Runtime browser dihasilkan pada URL content-addressed agar browser tidak mencampur glue dan WASM lintas rilis. Jalankan pengujian perilaku diferensial sesuai docs/QA.md sebelum deployment.
+Runtime browser dan CSS aktif dihasilkan pada URL content-addressed agar browser tidak mencampur glue, WASM dan CSS lintas rilis. Paket versi lama dipertahankan di penyimpanan runtime saat deployment. Jalankan pengujian perilaku diferensial sesuai docs/QA.md sebelum deployment.

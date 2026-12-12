@@ -8,8 +8,12 @@ run=$(mktemp -d "$PWD/qa-local/rehearse.XXXXXX")
 port=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
 nginx=$(command -v nginx || printf /usr/sbin/nginx)
 config="$run/nginx.conf"
+source deploy/runtime-store.sh
+store="$run/runtime-store"
+publish_runtime "$old" "$store"
+publish_runtime "$new" "$store"
 render() {
-  sed -e "s|127.0.0.1:24660|127.0.0.1:$port|" -e "s|@ROOT@|$1|g" -e "s|@RELEASE@|$2|g" deploy/nginx.conf.template > "$run/site.conf"
+  sed -e "s|127.0.0.1:24660|127.0.0.1:$port|" -e "s|@ROOT@|$1|g" -e "s|@RUNTIME_ROOT@|$store|g" -e "s|@RELEASE@|$2|g" deploy/nginx.conf.template > "$run/site.conf"
 }
 cleanup() {
   if [[ -f "$run/nginx.pid" ]]; then "$nginx" -p "$run/" -c "$config" -s quit >/dev/null 2>&1 || true; fi
@@ -55,8 +59,22 @@ render "$new" candidate
 "$nginx" -p "$run/" -c "$config" -t
 "$nginx" -p "$run/" -c "$config" -s reload
 verify "$new" candidate
+verify_retained() {
+  local site=$1 file rel
+  while IFS= read -r file; do
+    rel=${file#"$site/"}
+    if [[ $rel =~ ^wasm/[a-f0-9]{64}/(boot\.js|grey_portfolio_rust\.js|grey_portfolio_rust_bg\.wasm|style\.css)$ ]]; then
+      curl --noproxy '*' -fsS --max-time 3 -H 'Host: rust-portfolio.greyghst.my.id' "http://127.0.0.1:$port/$rel" -o "$run/retained"
+      cmp "$file" "$run/retained"
+    fi
+  done < <(find "$site/wasm" -type f)
+}
+verify_retained "$old"
+echo 'Previous versioned runtime retained after activation'
 render "$old" old
 "$nginx" -p "$run/" -c "$config" -t
 "$nginx" -p "$run/" -c "$config" -s reload
 verify "$old" old
+verify_retained "$new"
+echo "Candidate versioned runtime retained after rollback"
 echo 'Release and rollback rehearsal passed'

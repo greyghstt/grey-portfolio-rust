@@ -40,3 +40,7 @@ Oracle production: Next.js rc-4c9c3372451e314e. Skenario publik, bukan draft/pla
 | Lifecycle, pagehide/pageshow, fallback | lifecycle, mod | lifecycle, interactions |
 | Cache silang versi, TLS, CSP, hash runtime | build, verify-public | feature-parity, verify-public, rehearsal |
 Simpan laporan aktual pada qa-local/feature-parity/FINAL-REPORT.json; hasil kandidat lokal dan production dipisah. Uji adaptive motion memakai injeksi RAF lambat terkontrol, bukan benchmark perangkat nyata. QA tidak membuktikan identitas piksel atau semua kombinasi browser.
+
+Gate cache lanjutan: stale CSS/glue tidak boleh diminta HTML baru; WASM gagal diunduh harus mempertahankan konten statis, preview fallback dan tautan native. Rehearsal menguji retensi versi, verifikasi HTTPS menguji hash CSS/runtime, pembatasan path dan paket lama. tests/stable-assets.py membandingkan URL aset stabil terhadap release aktif.
+
+Benchmark diagnostik: jalankan `node tests/compare-performance.mjs` di luar pengujian browser lain. Lima percobaan bergantian per situs dengan konteks baru dan reload; viewport mobile Chromium 390×844, tanpa throttling buatan. Catat median transfer, FCP, LCP, waktu tombol tema siap, request dan payload. Ini bukan data pengguna nyata, skor Lighthouse, atau pengukuran INP.

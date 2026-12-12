@@ -20,6 +20,9 @@ git rev-parse HEAD > "$run/commit"
 printf '%s\n' "$release" > "$run/release-id"
 sudo -n test -f "$config"
 sudo -n cat "$config" > "$run/previous.conf"
+previous_root=$(sed -n 's/^    root \(.*\);$/\1/p' "$run/previous.conf")
+[[ $previous_root =~ ^/srv/grey-portfolio-rust/releases/[a-f0-9]{64}/site$ ]] || { echo "Unexpected previous document root" >&2; exit 1; }
+python3 tests/stable-assets.py "$previous_root" dist
 systemctl show nginx cloudflared-grey-portfolio cloudflared-grey-portfolio-rust -p Id -p MainPID -p ActiveState > "$run/services-before"
 # Never overwrite an existing immutable release.
 if sudo -n test -d "$root"; then
@@ -32,7 +35,14 @@ else
   sudo -n find "$root" -type f -exec chmod 644 {} +
   (cd "$root" && sha256sum -c "$run/manifest.sha256") > "$run/origin-hashes.log"
 fi
-sed -e "s|@ROOT@|$root|g" -e "s|@RELEASE@|$release|g" deploy/nginx.conf.template > "$run/candidate.conf"
+# Seed historical versioned packages before changing the active document root.
+source deploy/runtime-store.sh
+runtime_root=/srv/grey-portfolio-rust/runtime-store
+sudo -n install -d -m 0755 "$runtime_root"
+for site in /srv/grey-portfolio-rust/releases/*/site; do
+  publish_runtime "$site" "$runtime_root" sudo -n
+done
+sed -e "s|@ROOT@|$root|g" -e "s|@RUNTIME_ROOT@|$runtime_root|g" -e "s|@RELEASE@|$release|g" deploy/nginx.conf.template > "$run/candidate.conf"
 rollback() {
   rc=$?
   if [[ "$rc" != 0 ]]; then
@@ -51,7 +61,7 @@ for i in $(seq 1 25); do
 done
 grep -qi "^x-release-id: $release" "$run/origin.headers"
 cmp dist/index.html "$run/origin.html"
-QA_RELEASE_ID="$release" QA_MANIFEST="$run/manifest.sha256" QA_HTTP_REPORT="$run/public-http.json" python3 tests/verify-public.py
+QA_RETAINED_SITE="$previous_root" QA_RELEASE_ID="$release" QA_MANIFEST="$run/manifest.sha256" QA_HTTP_REPORT="$run/public-http.json" python3 tests/verify-public.py
 systemctl show nginx cloudflared-grey-portfolio cloudflared-grey-portfolio-rust -p Id -p MainPID -p ActiveState > "$run/services-after"
 diff -u "$run/services-before" "$run/services-after"
 cp "$run/manifest.sha256" qa-local/manifest.sha256

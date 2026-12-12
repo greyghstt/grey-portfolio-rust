@@ -1,5 +1,6 @@
 """Compare decoded main DOM and metadata with a preserved independent build."""
 import argparse
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -16,7 +17,7 @@ class Page(HTMLParser):
         if self.main:
             self.events.append(("start", tag, tuple(sorted((k, v) for k, v in attrs if k != "data-filter"))))
         if self.head and tag in ("meta", "link", "title"):
-            self.metadata.append((tag, tuple(sorted(attrs))))
+            self.metadata.append((tag, tuple(sorted((k, re.sub(r"^/wasm/[0-9a-f]{64}/style\.css$", "/style.css", v) if k == "href" and v else v) for k, v in attrs))))
     def handle_endtag(self, tag):
         if self.main: self.events.append(("end", tag))
         if tag == "main": self.main = False

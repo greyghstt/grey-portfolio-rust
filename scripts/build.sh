@@ -22,7 +22,8 @@ cargo build --locked --release --target wasm32-unknown-unknown --lib
 mkdir -p "$stage/runtime"
 "$bindgen" --target web --no-typescript --out-dir "$stage/runtime" target/wasm32-unknown-unknown/release/grey_portfolio_rust.wasm
 printf '%s\n' "import init from './grey_portfolio_rust.js';" 'init().catch(console.error);' > "$stage/runtime/boot.js"
-runtime=$(cd "$stage/runtime" && sha256sum boot.js grey_portfolio_rust.js grey_portfolio_rust_bg.wasm | sha256sum | cut -d' ' -f1)
+cp assets/style.css "$stage/runtime/style.css"
+runtime=$(cd "$stage/runtime" && sha256sum boot.js grey_portfolio_rust.js grey_portfolio_rust_bg.wasm style.css | sha256sum | cut -d' ' -f1)
 PORTFOLIO_RUNTIME="$runtime" cargo run --locked --release --bin generate -- "$stage/site"
 mkdir -p "$stage/site/wasm"
 mv "$stage/runtime" "$stage/site/wasm/$runtime"
